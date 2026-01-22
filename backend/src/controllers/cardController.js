@@ -1,179 +1,216 @@
-import { User } from '../models/index.js';
-import { generateToken } from '../middleware/auth.js';
-import { body, validationResult } from 'express-validator';
+import * as models from '../models/index.js';
+import LearningEngine from '../services/LearningEngine.js';
+import GamificationService from '../services/GamificationService.js';
+import CardManager from '../services/CardManager.js';
 
 /**
- * Register a new user
+ * Get due cards for review
  */
-export const register = [
-  // Validation
-  body('username').trim().isLength({ min: 3, max: 50 }).withMessage('Username must be 3-50 characters'),
-  body('email').isEmail().normalizeEmail().withMessage('Valid email required'),
-  body('password').isLength({ min: 6 }).withMessage('Password must be at least 6 characters'),
-  
-  async (req, res) => {
-    try {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) {
-        return res.status(400).json({
-          success: false,
-          errors: errors.array()
-        });
-      }
-
-      const { username, email, password } = req.body;
-
-      // Check if user exists
-      const existingUser = await User.findOne({
-        where: {
-          [User.sequelize.Sequelize.Op.or]: [
-            { username },
-            { email }
-          ]
-        }
-      });
-
-      if (existingUser) {
-        return res.status(400).json({
-          success: false,
-          message: 'Username or email already exists'
-        });
-      }
-
-      // Create user
-      const user = await User.create({
-        username,
-        email,
-        password_hash: password // Will be hashed by model hook
-      });
-
-      // Generate token
-      const token = generateToken(user.id);
-
-      res.status(201).json({
-        success: true,
-        message: 'User registered successfully',
-        data: {
-          token,
-          user: {
-            id: user.id,
-            username: user.username,
-            email: user.email,
-            totalXP: user.total_xp,
-            currentLevel: user.current_level,
-            streakDays: user.streak_days
-          }
-        }
-      });
-    } catch (error) {
-      console.error('Registration error:', error);
-      res.status(500).json({
-        success: false,
-        message: 'Server error during registration'
-      });
-    }
-  }
-];
-
-/**
- * Login user
- */
-export const login = [
-  // Validation
-  body('email').isEmail().normalizeEmail().withMessage('Valid email required'),
-  body('password').notEmpty().withMessage('Password required'),
-  
-  async (req, res) => {
-    try {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) {
-        return res.status(400).json({
-          success: false,
-          errors: errors.array()
-        });
-      }
-
-      const { email, password } = req.body;
-
-      // Find user
-      const user = await User.findOne({ where: { email } });
-
-      if (!user) {
-        return res.status(401).json({
-          success: false,
-          message: 'Invalid email or password'
-        });
-      }
-
-      // Validate password
-      const isValidPassword = await user.validatePassword(password);
-
-      if (!isValidPassword) {
-        return res.status(401).json({
-          success: false,
-          message: 'Invalid email or password'
-        });
-      }
-
-      // Update last login
-      user.last_login = new Date();
-      await user.save();
-
-      // Generate token
-      const token = generateToken(user.id);
-
-      res.json({
-        success: true,
-        message: 'Login successful',
-        data: {
-          token,
-          user: {
-            id: user.id,
-            username: user.username,
-            email: user.email,
-            totalXP: user.total_xp,
-            currentLevel: user.current_level,
-            streakDays: user.streak_days
-          }
-        }
-      });
-    } catch (error) {
-      console.error('Login error:', error);
-      res.status(500).json({
-        success: false,
-        message: 'Server error during login'
-      });
-    }
-  }
-];
-
-/**
- * Get current user profile
- */
-export const getProfile = async (req, res) => {
+export const getDueCards = async (req, res) => {
   try {
-    const user = req.user;
+    const userId = req.userId;
+    const limit = parseInt(req.query.limit) || 20;
+
+    const dueProgress = await LearningEngine.getDueCards(userId, models);
+
+    // Limit results
+    const limitedProgress = dueProgress.slice(0, limit);
+
+    const cards = limitedProgress.map(progress => ({
+      progressId: progress.id,
+      cardId: progress.card.id,
+      front: progress.card.front,
+      back: progress.card.back,
+      difficulty: progress.card.base_difficulty,
+      currentBox: progress.current_box,
+      nextReview: progress.next_review,
+      deckName: progress.card.deck.name,
+      category: progress.card.deck.category,
+      reviewsCount: progress.reviews_count,
+      correctCount: progress.correct_count
+    }));
 
     res.json({
       success: true,
       data: {
-        user: {
-          id: user.id,
-          username: user.username,
-          email: user.email,
-          totalXP: user.total_xp,
-          currentLevel: user.current_level,
-          streakDays: user.streak_days,
-          lastLogin: user.last_login,
-          createdAt: user.createdAt
-        }
+        cards,
+        totalDue: dueProgress.length,
+        returned: cards.length
       }
     });
   } catch (error) {
-    console.error('Get profile error:', error);
+    console.error('Get due cards error:', error);
     res.status(500).json({
       success: false,
-      message: 'Server error'
+      message: 'Error fetching due cards'
+    });
+  }
+};
+
+/**
+ * Submit card review
+ */
+export const reviewCard = async (req, res) => {
+  try {
+    const userId = req.userId;
+    const { cardId, isCorrect } = req.body;
+
+    if (!cardId || typeof isCorrect !== 'boolean') {
+      return res.status(400).json({
+        success: false,
+        message: 'cardId and isCorrect (boolean) required'
+      });
+    }
+
+    // Find user progress
+    const userProgress = await models.UserProgress.findOne({
+      where: {
+        user_id: userId,
+        card_id: cardId
+      },
+      include: [
+        {
+          model: models.Card,
+          as: 'card'
+        }
+      ]
+    });
+
+    if (!userProgress) {
+      return res.status(404).json({
+        success: false,
+        message: 'Progress record not found'
+      });
+    }
+
+    // Update progress
+    const progressUpdate = await LearningEngine.updateProgress(userProgress, isCorrect);
+
+    // Calculate XP and update user
+    const user = req.user;
+    await GamificationService.updateStreak(user);
+
+    let xpResult = { xpGained: 0 };
+    if (isCorrect) {
+      const xpGain = GamificationService.calculateXPGain(
+        userProgress.card.base_difficulty,
+        user.streak_days,
+        isCorrect
+      );
+      xpResult = await GamificationService.awardXP(user, xpGain);
+    }
+
+    // Check for new achievements
+    const newAchievements = await GamificationService.checkAchievements(user, models);
+
+    res.json({
+      success: true,
+      message: 'Card reviewed successfully',
+      data: {
+        isCorrect,
+        progress: progressUpdate,
+        xp: xpResult,
+        newAchievements: newAchievements.map(a => ({
+          id: a.id,
+          name: a.name,
+          description: a.description,
+          icon: a.icon_url,
+          rarity: a.rarity
+        }))
+      }
+    });
+  } catch (error) {
+    console.error('Review card error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error processing review'
+    });
+  }
+};
+
+/**
+ * Get all decks
+ */
+export const getDecks = async (req, res) => {
+  try {
+    const decks = await CardManager.getAllDecks(models);
+
+    res.json({
+      success: true,
+      data: { decks }
+    });
+  } catch (error) {
+    console.error('Get decks error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error fetching decks'
+    });
+  }
+};
+
+/**
+ * Initialize progress for all cards in a deck
+ */
+export const initializeDeck = async (req, res) => {
+  try {
+    const userId = req.userId;
+    const { deckId } = req.body;
+
+    if (!deckId) {
+      return res.status(400).json({
+        success: false,
+        message: 'deckId required'
+      });
+    }
+
+    // Get all cards in deck
+    const cards = await models.Card.findAll({
+      where: { deck_id: deckId, is_active: true }
+    });
+
+    if (cards.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'No cards found in deck'
+      });
+    }
+
+    const cardIds = cards.map(c => c.id);
+    await LearningEngine.initializeProgress(userId, cardIds, models);
+
+    res.json({
+      success: true,
+      message: 'Deck initialized',
+      data: {
+        cardsAdded: cardIds.length
+      }
+    });
+  } catch (error) {
+    console.error('Initialize deck error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error initializing deck'
+    });
+  }
+};
+
+/**
+ * Get learning statistics
+ */
+export const getStatistics = async (req, res) => {
+  try {
+    const userId = req.userId;
+    const stats = await LearningEngine.getStatistics(userId, models);
+
+    res.json({
+      success: true,
+      data: { stats }
+    });
+  } catch (error) {
+    console.error('Get statistics error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error fetching statistics'
     });
   }
 };

@@ -44,9 +44,9 @@ git clone <repository-url>
 cd apt-erfolg
 
 # Mit Docker Compose starten
-docker-compose up -d
+docker-compose up -ddock
 
-# Datenbank mit Beispieldaten füllen
+# Datenbank mit Beispieldaten fü
 docker-compose exec backend npm run seed
 
 # Fertig! App läuft auf:

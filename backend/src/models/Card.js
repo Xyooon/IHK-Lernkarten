@@ -1,45 +1,58 @@
 import { DataTypes } from 'sequelize';
 import sequelize from '../config/database.js';
 
-const Deck = sequelize.define('Deck', {
+const Card = sequelize.define('Card', {
   id: {
     type: DataTypes.UUID,
     defaultValue: DataTypes.UUIDV4,
     primaryKey: true
   },
-  name: {
-    type: DataTypes.STRING(100),
+  deck_id: {
+    type: DataTypes.UUID,
     allowNull: false,
+    references: {
+      model: 'decks',
+      key: 'id'
+    },
+    onDelete: 'CASCADE'
+  },
+  front: {
+    type: DataTypes.JSONB,
+    allowNull: false,
+    defaultValue: {},
+    comment: 'Question content: {text, code, image}'
+  },
+  back: {
+    type: DataTypes.JSONB,
+    allowNull: false,
+    defaultValue: {},
+    comment: 'Answer content: {text, code, image, explanation}'
+  },
+  base_difficulty: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+    defaultValue: 3,
     validate: {
-      notEmpty: true,
-      len: [3, 100]
+      min: 1,
+      max: 5
     }
   },
-  description: {
-    type: DataTypes.TEXT,
-    allowNull: true
+  damage_value: {
+    type: DataTypes.INTEGER,
+    defaultValue: 10,
+    comment: 'Damage dealt to boss when answered correctly'
   },
-  category: {
-    type: DataTypes.ENUM(
-      'Hardware & Betriebssysteme',
-      'Vernetzte Systeme',
-      'Anwendungsentwicklung',
-      'Wirtschafts- & Sozialkunde'
-    ),
-    allowNull: false,
-    defaultValue: 'Hardware & Betriebssysteme'
-  },
-  icon: {
-    type: DataTypes.STRING(50),
-    defaultValue: 'book'
+  tags: {
+    type: DataTypes.ARRAY(DataTypes.STRING),
+    defaultValue: []
   },
   is_active: {
     type: DataTypes.BOOLEAN,
     defaultValue: true
   }
 }, {
-  tableName: 'decks',
+  tableName: 'cards',
   timestamps: true
 });
 
-export default Deck;
+export default Card;
