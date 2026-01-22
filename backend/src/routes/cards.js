@@ -4,7 +4,8 @@ import {
   reviewCard,
   getDecks,
   initializeDeck,
-  getStatistics
+  getStatistics,
+  createCard
 } from '../controllers/cardController.js';
 import { authenticateToken } from '../middleware/auth.js';
 
@@ -18,5 +19,6 @@ router.post('/review', reviewCard);
 router.get('/decks', getDecks);
 router.post('/decks/initialize', initializeDeck);
 router.get('/statistics', getStatistics);
+router.post('/create', createCard);
 
 export default router;

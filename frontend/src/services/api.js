@@ -46,13 +46,14 @@ export const cardAPI = {
   reviewCard: (cardId, isCorrect) => api.post('/cards/review', { cardId, isCorrect }),
   getDecks: () => api.get('/cards/decks'),
   initializeDeck: (deckId) => api.post('/cards/decks/initialize', { deckId }),
-  getStatistics: () => api.get('/cards/statistics')
+  getStatistics: () => api.get('/cards/statistics'),
+  createCard: (data) => api.post('/cards/create', data)
 };
 
 // Boss Fight endpoints
 export const bossFightAPI = {
   start: (category, difficulty) => api.post('/boss-fight/start', { category, difficulty }),
-  submitAnswer: (sessionId, cardId, isCorrect) => 
+  submitAnswer: (sessionId, cardId, isCorrect) =>
     api.post('/boss-fight/answer', { sessionId, cardId, isCorrect }),
   getStatus: (sessionId) => api.get(`/boss-fight/${sessionId}`),
   cancel: (sessionId) => api.delete(`/boss-fight/${sessionId}`)

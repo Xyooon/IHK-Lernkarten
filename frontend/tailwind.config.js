@@ -29,6 +29,8 @@ export default {
         'flip': 'flip 0.6s ease-in-out',
         'level-up': 'levelUp 0.8s ease-out',
         'damage': 'damage 0.5s ease-out',
+        'bounce-slow': 'bounceSlow 2s ease-in-out infinite',
+        'wave': 'wave 1.5s ease-in-out infinite',
       },
       keyframes: {
         flip: {
@@ -44,6 +46,15 @@ export default {
           '0%, 100%': { transform: 'translateX(0)' },
           '25%': { transform: 'translateX(-5px)' },
           '75%': { transform: 'translateX(5px)' },
+        },
+        bounceSlow: {
+          '0%, 100%': { transform: 'translateY(0)' },
+          '50%': { transform: 'translateY(-8px)' },
+        },
+        wave: {
+          '0%, 100%': { transform: 'rotate(0deg)' },
+          '25%': { transform: 'rotate(10deg)' },
+          '75%': { transform: 'rotate(-5deg)' },
         },
       },
     },

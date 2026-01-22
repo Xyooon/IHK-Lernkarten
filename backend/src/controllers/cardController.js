@@ -13,8 +13,13 @@ export const getDueCards = async (req, res) => {
 
     const dueProgress = await LearningEngine.getDueCards(userId, models);
 
+    // Filter out any progress entries where card or deck is null
+    const validProgress = dueProgress.filter(progress =>
+      progress.card && progress.card.deck
+    );
+
     // Limit results
-    const limitedProgress = dueProgress.slice(0, limit);
+    const limitedProgress = validProgress.slice(0, limit);
 
     const cards = limitedProgress.map(progress => ({
       progressId: progress.id,
@@ -24,8 +29,8 @@ export const getDueCards = async (req, res) => {
       difficulty: progress.card.base_difficulty,
       currentBox: progress.current_box,
       nextReview: progress.next_review,
-      deckName: progress.card.deck.name,
-      category: progress.card.deck.category,
+      deckName: progress.card.deck?.name || 'Unknown',
+      category: progress.card.deck?.category || 'Unknown',
       reviewsCount: progress.reviews_count,
       correctCount: progress.correct_count
     }));
@@ -211,6 +216,87 @@ export const getStatistics = async (req, res) => {
     res.status(500).json({
       success: false,
       message: 'Error fetching statistics'
+    });
+  }
+};
+
+/**
+ * Create a new custom flashcard
+ */
+export const createCard = async (req, res) => {
+  try {
+    const userId = req.userId;
+    const { front, back, category, deckName, difficulty } = req.body;
+
+    // Validate required fields
+    if (!front || !back) {
+      return res.status(400).json({
+        success: false,
+        message: 'Vorderseite und Rückseite sind erforderlich'
+      });
+    }
+
+    // Find or create deck for user's custom cards
+    const selectedCategory = category || 'Eigene Karten';
+    const selectedDeckName = deckName || `Meine ${selectedCategory} Karten`;
+
+    let deck = await models.Deck.findOne({
+      where: {
+        name: selectedDeckName,
+        category: selectedCategory
+      }
+    });
+
+    if (!deck) {
+      deck = await models.Deck.create({
+        name: selectedDeckName,
+        description: 'Selbst erstellte Lernkarten',
+        category: selectedCategory,
+        icon: 'edit',
+        is_active: true
+      });
+    }
+
+    // Create the card
+    const card = await models.Card.create({
+      deck_id: deck.id,
+      front: typeof front === 'string' ? { text: front } : front,
+      back: typeof back === 'string' ? { text: back } : back,
+      base_difficulty: difficulty || 3,
+      damage_value: (difficulty || 3) * 20,
+      tags: [],
+      is_active: true
+    });
+
+    // Automatically initialize progress for this user
+    await models.UserProgress.create({
+      user_id: userId,
+      card_id: card.id,
+      current_box: 1,
+      next_review: new Date(),
+      reviews_count: 0,
+      correct_count: 0,
+      incorrect_count: 0
+    });
+
+    res.status(201).json({
+      success: true,
+      message: 'Lernkarte erfolgreich erstellt',
+      data: {
+        card: {
+          id: card.id,
+          front: card.front,
+          back: card.back,
+          deckName: deck.name,
+          category: deck.category
+        }
+      }
+    });
+  } catch (error) {
+    console.error('Create card error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Fehler beim Erstellen der Lernkarte'
     });
   }
 };

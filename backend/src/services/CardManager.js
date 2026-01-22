@@ -3,7 +3,7 @@ import { literal } from 'sequelize';
  * CardManager - Handles card import/export and deck management
  */
 class CardManager {
-  
+
   /**
    * Import cards from JSON
    * @param {Object} jsonData - Card data in JSON format
@@ -12,7 +12,7 @@ class CardManager {
    */
   static async importFromJSON(jsonData, models) {
     const { Deck, Card } = models;
-    
+
     try {
       // Validate JSON structure
       if (!jsonData.deck || !jsonData.cards) {
@@ -174,11 +174,12 @@ class CardManager {
     const includeClause = {
       model: Deck,
       as: 'deck',
-      attributes: ['name', 'category']
+      attributes: ['name', 'category'],
+      where: { is_active: true }
     };
 
     if (category && category !== 'Mixed') {
-      includeClause.where = { category };
+      includeClause.where = { ...includeClause.where, category };
     }
 
     const cards = await Card.findAll({
@@ -188,11 +189,18 @@ class CardManager {
       order: [literal('RANDOM()')]
     });
 
-    if (cards.length < count) {
-      throw new Error(`Not enough cards available. Found ${cards.length}, needed ${count}`);
+    // Filter out cards with null deck (orphaned cards)
+    const validCards = cards.filter(card => card.deck);
+
+    if (validCards.length === 0) {
+      throw new Error(`Keine Karten verfügbar für Kategorie: ${category}. Bitte importieren Sie zuerst Lernkarten.`);
     }
 
-    return cards;
+    if (validCards.length < 3) {
+      throw new Error(`Nicht genügend Karten verfügbar. Mindestens 3 werden benötigt, aber nur ${validCards.length} gefunden.`);
+    }
+
+    return validCards;
   }
 }
 

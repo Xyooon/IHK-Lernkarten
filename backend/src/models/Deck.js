@@ -24,7 +24,8 @@ const Deck = sequelize.define('Deck', {
       'Hardware & Betriebssysteme',
       'Vernetzte Systeme',
       'Anwendungsentwicklung',
-      'Wirtschafts- & Sozialkunde'
+      'Wirtschafts- & Sozialkunde',
+      'Eigene Karten'
     ),
     allowNull: false,
     defaultValue: 'Hardware & Betriebssysteme'

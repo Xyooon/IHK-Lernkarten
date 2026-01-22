@@ -37,11 +37,18 @@ export default function Dashboard() {
 
   return (
     <div className="container mx-auto px-4 py-8">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-900 mb-2">
-          Willkommen zurück, {user.username}! 👋
-        </h1>
-        <p className="text-gray-600">Dein Lernfortschritt für die IHK-Prüfung</p>
+      <div className="mb-8 flex items-center gap-6">
+        <img
+          src="/mascot.png"
+          alt="Polar Bear Mascot"
+          className="w-24 h-24 object-contain drop-shadow-lg animate-bounce-slow"
+        />
+        <div>
+          <h1 className="text-3xl font-bold text-gray-900 mb-2">
+            Willkommen zurück, {user.username}! 👋
+          </h1>
+          <p className="text-gray-600">Dein Lernfortschritt für die IHK-Prüfung</p>
+        </div>
       </div>
 
       {/* Level Progress */}
