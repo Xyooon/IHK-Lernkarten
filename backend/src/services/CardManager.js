@@ -1,3 +1,4 @@
+import { literal } from 'sequelize';
 /**
  * CardManager - Handles card import/export and deck management
  */
@@ -153,7 +154,7 @@ class CardManager {
       ],
       where: { is_active: true },
       limit: limit || 20,
-      order: models.Sequelize.fn('RANDOM')
+      order: [literal('RANDOM()')]
     });
 
     return cards;
@@ -184,7 +185,7 @@ class CardManager {
       include: [includeClause],
       where: whereClause,
       limit: count,
-      order: models.Sequelize.fn('RANDOM')
+      order: [literal('RANDOM()')]
     });
 
     if (cards.length < count) {

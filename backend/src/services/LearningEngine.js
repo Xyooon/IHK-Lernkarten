@@ -1,3 +1,4 @@
+import { Op } from 'sequelize';
 /**
  * LearningEngine - Implements Spaced Repetition (Leitner System)
  * Formula: Interval = 2^(Box-1) days
@@ -65,7 +66,7 @@ class LearningEngine {
       where: {
         user_id: userId,
         next_review: {
-          [models.Sequelize.Op.lte]: now
+          [Op.lte]: now
         }
       },
       include: [
