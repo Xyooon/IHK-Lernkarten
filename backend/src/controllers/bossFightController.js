@@ -33,6 +33,26 @@ export const startBossFight = async (req, res) => {
       models
     );
 
+    // Calculate Dynamic Boss HP based on total damage potential of the drawn cards
+    const totalDamagePotential = cards.reduce((sum, card) => sum + (card.damage_value || 20), 0);
+
+    // Difficulty Multipliers (How much of the total potential damage must be dealt?)
+    // Easy: 60% of cards/damage must be correct
+    // Normal: 80% of cards/damage must be correct
+    // Hard: 95% of cards/damage must be correct
+    const hpMultipliers = {
+      easy: 0.6,
+      normal: 0.8,
+      hard: 0.95
+    };
+
+    const multiplier = hpMultipliers[difficultyLevel] || 0.8;
+    const dynamicBossHP = Math.floor(totalDamagePotential * multiplier);
+
+    // Update config with dynamic HP
+    config.bossHP = dynamicBossHP;
+    config.maxBossHP = dynamicBossHP; // Ensure max is set too if needed by session
+
     // Start session
     const sessionData = bossFightSession.startSession(userId, cards, config);
 
@@ -70,7 +90,7 @@ export const submitBossFightAnswer = async (req, res) => {
     // If battle ended, award XP
     if (result.status !== 'ongoing') {
       const user = req.user;
-      
+
       if (result.xpReward > 0) {
         const xpResult = await GamificationService.awardXP(user, result.xpReward);
         result.xpResult = xpResult;

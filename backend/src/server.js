@@ -8,6 +8,7 @@ import authRoutes from './routes/auth.js';
 import cardRoutes from './routes/cards.js';
 import bossFightRoutes from './routes/bossFight.js';
 import userRoutes from './routes/user.js';
+import chatRoutes from './routes/chatRoutes.js';
 
 // Load environment variables
 dotenv.config();
@@ -43,6 +44,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/cards', cardRoutes);
 app.use('/api/boss-fight', bossFightRoutes);
 app.use('/api/user', userRoutes);
+app.use('/api/chat', chatRoutes);
 
 // 404 handler
 app.use((req, res) => {
@@ -67,7 +69,7 @@ const startServer = async () => {
   try {
     // Test database connection
     const dbConnected = await testConnection();
-    
+
     if (!dbConnected) {
       console.error('Failed to connect to database. Exiting...');
       process.exit(1);

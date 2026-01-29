@@ -7,6 +7,7 @@ import Register from './components/Auth/Register';
 import Dashboard from './components/Dashboard/Dashboard';
 import LearningMode from './components/Learning/LearningMode';
 import BossFightArena from './components/BossFight/BossFightArena';
+import ChatWidget from './components/Chat/ChatWidget';
 
 function App() {
   return (
@@ -34,6 +35,7 @@ function App() {
             } />
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>
+          <ChatWidget />
         </div>
       </BrowserRouter>
     </AuthProvider>

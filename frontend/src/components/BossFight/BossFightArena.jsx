@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { bossFightAPI } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { Trophy, Clock, Heart, Skull, ArrowLeft } from 'lucide-react';
+import IceBearBoss from './IceBearBoss';
 
 export default function BossFightArena() {
   const [gameState, setGameState] = useState('setup'); // setup, active, completed
@@ -13,6 +14,7 @@ export default function BossFightArena() {
   const [timeLeft, setTimeLeft] = useState(0);
   const [selectedCategory, setSelectedCategory] = useState('Mixed');
   const [selectedDifficulty, setSelectedDifficulty] = useState('normal');
+  const [bossIsDamaged, setBossIsDamaged] = useState(false);
   const navigate = useNavigate();
   const { updateUser } = useAuth();
 
@@ -51,7 +53,7 @@ export default function BossFightArena() {
     try {
       const response = await bossFightAPI.start(selectedCategory, selectedDifficulty);
       const data = response.data.data;
-      
+
       setSession(data);
       setCurrentCard(data.currentCard);
       setTimeLeft(data.timeLimit);
@@ -82,6 +84,10 @@ export default function BossFightArena() {
         setCurrentCard(result.nextCard);
         setIsFlipped(false);
         setTimeLeft(result.remainingTime);
+        if (result.bossHP < prev.bossHP) {
+          setBossIsDamaged(true);
+          setTimeout(() => setBossIsDamaged(false), 500);
+        }
       } else {
         endBossFight(result);
       }
@@ -93,7 +99,7 @@ export default function BossFightArena() {
   const endBossFight = (result) => {
     setGameState('completed');
     setSession(prev => ({ ...prev, finalResult: result }));
-    
+
     if (result.xpResult?.leveledUp) {
       updateUser({
         totalXP: result.xpResult.totalXP,
@@ -148,11 +154,10 @@ export default function BossFightArena() {
                   <button
                     key={diff.value}
                     onClick={() => setSelectedDifficulty(diff.value)}
-                    className={`p-4 rounded-lg border-2 transition ${
-                      selectedDifficulty === diff.value
-                        ? 'border-white bg-white bg-opacity-20'
-                        : 'border-white border-opacity-30 hover:border-opacity-50'
-                    }`}
+                    className={`p-4 rounded-lg border-2 transition ${selectedDifficulty === diff.value
+                      ? 'border-white bg-white bg-opacity-20'
+                      : 'border-white border-opacity-30 hover:border-opacity-50'
+                      }`}
                   >
                     <div className="font-bold text-lg mb-1">{diff.label}</div>
                     <div className="text-sm opacity-75">
@@ -185,19 +190,31 @@ export default function BossFightArena() {
       <div className="min-h-screen bg-gradient-to-br from-boss-dark via-boss-purple to-boss-red text-white">
         <div className="container mx-auto px-4 py-8 max-w-4xl">
           {/* Boss HP Bar */}
-          <div className="mb-6">
-            <div className="flex items-center justify-between mb-2">
-              <div className="flex items-center space-x-2">
-                <Skull size={24} />
-                <span className="font-bold">Boss</span>
+          {/* Boss Visuals */}
+          <div className="flex flex-col items-center mb-8">
+            <IceBearBoss
+              hp={session.bossHP}
+              maxHp={session.maxBossHP}
+              isDamaged={bossIsDamaged}
+              isAttacking={!isFlipped && timeLeft < 5} // Simple attack trigger example
+            />
+
+            {/* Boss Stats */}
+            <div className="w-full max-w-md mt-4">
+              <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center space-x-2">
+                  <span className="font-bold text-xl drop-shadow-lg">Eisbär-Boss</span>
+                </div>
+                <span className="text-xl font-bold">{session.bossHP} HP</span>
               </div>
-              <span className="text-xl font-bold">{session.bossHP} HP</span>
-            </div>
-            <div className="w-full bg-red-900 bg-opacity-50 rounded-full h-6">
-              <div
-                className="bg-gradient-to-r from-red-500 to-red-600 h-6 rounded-full transition-all duration-300"
-                style={{ width: `${bossPercent}%` }}
-              ></div>
+              <div className="w-full bg-red-900 bg-opacity-50 rounded-full h-6 border border-red-400">
+                <div
+                  className="bg-gradient-to-r from-red-500 to-red-600 h-6 rounded-full transition-all duration-300 relative overflow-hidden"
+                  style={{ width: `${bossPercent}%` }}
+                >
+                  <div className="absolute inset-0 bg-white opacity-20 animate-pulse"></div>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -290,14 +307,14 @@ export default function BossFightArena() {
         <div className="max-w-2xl mx-auto px-4 text-center">
           <div className="text-8xl mb-6">{isVictory ? '🏆' : '💀'}</div>
           <h1 className="text-5xl font-bold mb-4">
-            {isVictory ? 'Sieg!' : 'Niederlage'}
+            {isVictory ? 'Sieg!' : (result.status === 'completed' ? 'Knapp verloren!' : 'Niederlage')}
           </h1>
           <p className="text-2xl mb-8 opacity-90">
             {isVictory
               ? 'Du hast den Boss besiegt!'
               : result.status === 'timeout'
-              ? 'Zeit abgelaufen!'
-              : 'Du wurdest besiegt!'}
+                ? 'Zeit abgelaufen!'
+                : 'Du wurdest besiegt!'}
           </p>
 
           <div className="bg-white bg-opacity-10 backdrop-blur-lg rounded-xl p-8 mb-6">

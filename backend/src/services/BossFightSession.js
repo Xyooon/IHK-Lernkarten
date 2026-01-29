@@ -15,7 +15,7 @@ class BossFightSession {
    */
   startSession(userId, cards, config = {}) {
     const sessionId = this.generateSessionId();
-    
+
     const session = {
       id: sessionId,
       userId,
@@ -41,7 +41,7 @@ class BossFightSession {
     };
 
     this.sessions.set(sessionId, session);
-    
+
     return {
       sessionId,
       bossHP: session.bossHP,
@@ -64,7 +64,7 @@ class BossFightSession {
    */
   processAnswer(sessionId, cardId, isCorrect) {
     const session = this.sessions.get(sessionId);
-    
+
     if (!session) {
       throw new Error('Session not found');
     }
@@ -81,7 +81,7 @@ class BossFightSession {
     }
 
     const currentCard = session.cards[session.currentCardIndex];
-    
+
     if (currentCard.id !== cardId) {
       throw new Error('Card mismatch');
     }
@@ -94,7 +94,10 @@ class BossFightSession {
       session.correctAnswers += 1;
     } else {
       // Player takes damage
-      const playerDamage = Math.floor(currentCard.difficulty * 5);
+      const rawDamage = Math.floor(currentCard.difficulty * 5);
+      // Cap damage to prevent instant kills (max 25 damage per hit)
+      const playerDamage = Math.min(rawDamage, 25);
+
       session.playerHP = Math.max(0, session.playerHP - playerDamage);
       session.incorrectAnswers += 1;
     }
@@ -143,18 +146,18 @@ class BossFightSession {
    */
   getSessionResult(sessionId, outcome) {
     const session = this.sessions.get(sessionId);
-    
+
     if (!session) {
       throw new Error('Session not found');
     }
 
     const elapsedTime = Math.floor((Date.now() - session.startTime) / 1000);
     const isVictory = outcome === 'victory' || (outcome === 'completed' && session.bossHP <= 0);
-    
+
     let xpReward = session.correctAnswers * 50;
     if (isVictory) {
       xpReward += 200; // Victory bonus
-      
+
       // Time bonus (faster completion = more XP)
       const timeBonus = Math.floor((session.timeLimit - elapsedTime) / 10);
       xpReward += Math.max(0, timeBonus);
@@ -191,7 +194,7 @@ class BossFightSession {
    */
   getSession(sessionId) {
     const session = this.sessions.get(sessionId);
-    
+
     if (!session) {
       throw new Error('Session not found');
     }
